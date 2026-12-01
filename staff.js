@@ -905,7 +905,7 @@ function qsList(){const box=$('#qShipList'),C=qsCands();Q.ship=Q.ship||[];
   if(!C.length){box.innerHTML=`<p class="small muted">"${esc($('#qTo').value.trim())}" 이름으로 찾은 화물이 없어요.</p>`;return}
   box.innerHTML=`<p class="small"><b>${C.length}건</b> · 견적이 필요한 화물을 고르세요</p>`+C.map(r=>{const on=Q.ship.some(x=>x.order===r.order);
     return `<label class="qs-c${on?' on':''}"><input type="checkbox" data-qs="${esc(r.order)}"${on?' checked':''}><span><b>${esc(r.buyItem||r.item)}</b>${r.buyItem?` <span class="muted">(${esc(r.item)})</span>`:''}<br>`+
-      `<span class="small muted">${esc(r.date.slice(5))} 주문 · ${esc(r.order)} · ${r.kg}kg · ${r.boxes}박스 · ${esc(r.status)}${r.region?' · '+esc(r.region):''}</span></span></label>`}).join('')}
+      `<span class="small muted">${esc(r.date.slice(5))} 주문 · ${esc(r.order)}${r.hbl?' · 운송장 '+esc(r.hbl):''} · ${r.kg}kg · ${r.boxes}박스 · ${esc(r.status)}${r.region?' · '+esc(r.region):''}</span></span></label>`}).join('')}
 function qsPick(order,on){const r=(SQ().recent||[]).find(x=>x.order===order);if(!r)return;Q.ship=(Q.ship||[]).filter(x=>x.order!==order);
   Q.no='';   // another shipment = another quote: with the old number the 2-second sync wrote the old quote's lines onto this shipment's row (11/04)
   if(on){const bx=qsBox(r),rp=qsRepack(r);Q.ship.push({order,date:r.date,item:r.buyItem||r.item,kg:r.kg,boxes:r.boxes||1,dims:bx.d.join('×'),dimsWhy:bx.why,
