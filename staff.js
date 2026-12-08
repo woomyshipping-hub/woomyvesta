@@ -1679,6 +1679,9 @@ $('#tabMercury').addEventListener('click',e=>{const mm=e.target.closest('[data-m
 const eWhen=s=>s?`${md(s)} ${s.slice(11,16)}`:'—';
 function eLastDue(){const now=Date.now();for(let i=0;i<8;i++){const k=new Date(now+9*36e5-i*864e5),at=Date.parse(k.toISOString().slice(0,10)+'T16:00:00+09:00');
   if([2,4,5].includes(k.getUTCDay())&&at<=now)return at}return 0}
+// 관리자 운송방법 decides the ERP: 해운 goes to 팬스타, 항공 to 나르다 (checked 12/08: every registered order matched this).
+let eRoute='';
+const eErp=x=>x.method==='항공'?'나르다':'팬스타';
 function renderErp(){
   if(!D)return;
   const E=D.erpMissing,open=(E&&E.open)||[];
@@ -1693,15 +1696,18 @@ function renderErp(){
   const q=$('#gq').value.trim().toLowerCase();
   const hit=x=>!q||[x.gr,x.name,x.items,x.carrier,...(x.waybills||[])].join(' ').toLowerCase().includes(q);
   const cells=x=>`<td><button type="button" class="mini" data-ecopy="${esc(x.gr)}" title="눌러서 복사">${esc(x.gr)}</button></td><td>${esc(x.name)}</td><td class="clip" title="${esc(x.items)}">${esc(x.items)}</td><td class="waybill">${(x.waybills||[]).map(esc).join('<br>')||'—'}</td>`;
-  const rows=open.filter(hit);
+  const pick=x=>!eRoute||eErp(x)===eRoute;
+  $('#eRoute').innerHTML=[['','전체'],['팬스타','팬스타 · 해운'],['나르다','나르다 · 항공']]
+    .map(([k,l])=>`<button type="button" class="rbtn${eRoute===k?' on':''}" data-eroute="${k}" role="tab" aria-selected="${eRoute===k}">${l} <b>${open.filter(x=>!k||eErp(x)===k).length}</b></button>`).join('');
+  const rows=open.filter(x=>pick(x)&&hit(x));
   $('#eTable').innerHTML='<thead><tr><th>올라갔어야 할 때</th><th>관리자 출고처리</th><th>그룹번호</th><th>받는 분</th><th>상품</th><th>운송장번호</th><th>확인할 점</th></tr></thead><tbody>'+
-    (rows.map(x=>`<tr><td><b>${eWhen(x.due)}</b></td><td>${eWhen(x.out)}</td>${cells(x)}<td>${x.nardaUnchecked?'팬스타에 없음 · 나르다 확인 안 됨':'팬스타·나르다 모두 없음'}</td></tr>`).join('')
+    (rows.map(x=>`<tr><td><b>${eWhen(x.due)}</b></td><td>${eWhen(x.out)}</td>${cells(x)}<td>${eErp(x)}에 없음${x.nardaUnchecked?' · 나르다 확인 안 됨':''}</td></tr>`).join('')
     ||`<tr><td colspan="7" class="muted">${q?noneMsg():E?'ERP에 빠진 출고가 없어요.':'아직 확인한 적이 없어요.'}</td></tr>`)+'</tbody>';
-  const done=((E&&E.resolved)||[]).filter(hit);
+  const done=((E&&E.resolved)||[]).filter(x=>pick(x)&&hit(x));
   $('#eLateCard').classList.toggle('hidden',!done.length);
   $('#eLate').innerHTML='<thead><tr><th>올라갔어야 할 때</th><th>ERP 오더일</th><th>그룹번호</th><th>받는 분</th><th>상품</th><th>운송장번호</th><th>올라간 곳</th></tr></thead><tbody>'+
     done.map(x=>`<tr><td>${eWhen(x.due)}</td><td>${md(x.erpDate)}</td>${cells(x)}<td>${esc(x.erp)}</td></tr>`).join('')+'</tbody>'}
-$('#tabErpmiss').addEventListener('click',e=>{const b=e.target.closest('[data-ecopy]');if(b)copy(b.dataset.ecopy)});
+$('#tabErpmiss').addEventListener('click',e=>{const r=e.target.closest('[data-eroute]');if(r){eRoute=r.dataset.eroute;renderErp();return}const b=e.target.closest('[data-ecopy]');if(b)copy(b.dataset.ecopy)});
 function setTab(t,push){
   $('#tabs').querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
   curTab=t;safe(updatedLine);
