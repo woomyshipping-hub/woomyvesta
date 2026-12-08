@@ -38,7 +38,7 @@ const KIND={customs:['통관 미완료','k-customs'],handover:['택배 인계 �
 let kindFilter='',shownAlerts=[];
 // The search box at the top filters both tabs, so an empty table says which word hides the rows.
 const noneMsg=()=>{const q=$('#gq').value.trim();return q?`‘${esc(q)}’ 검색 결과가 없어요. <button type="button" class="mini" data-clearq>검색어 지우기</button>`:'조건에 맞는 주문이 없어요.'};
-document.addEventListener('click',e=>{if(!e.target.closest('[data-clearq]'))return;$('#gq').value='';renderAlerts();renderList();renderKakao()});
+document.addEventListener('click',e=>{if(!e.target.closest('[data-clearq]'))return;$('#gq').value='';renderAlerts();renderList();renderKakao();renderErp()});
 const toast=t=>{const el=$('#toast');el.textContent=t;el.classList.remove('hidden');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.add('hidden'),2600)};
 const KPI_ORDER=['통관 시작','국내배송','해운 출발','특송업체 픽업','배송 완료'];
 // One spreadsheet-like line per order; multi-box waybills stack one per line. Long text is cut with … (full text on hover).
@@ -223,7 +223,7 @@ function render(){
   $('#kpis').innerHTML=`<button class="kpi alert" data-go="alert"><span>확인 필요</span><b>${D.alerts.toLocaleString()}</b></button>`+
     KPI_ORDER.map(s=>D.stages.indexOf(s)).filter(i=>i>=0).map(i=>`<button class="kpi" data-go="${i}"><span>${esc(D.stages[i]==='해운 출발'?'해운·항공 출발':D.stages[i])}</span><b>${(D.summary[D.stages[i]]||0).toLocaleString()}</b></button>`).join('');
   $('#rules').textContent='';
-  safe(renderAlerts);safe(renderKakao);safe(renderMercury);safe(renderQSide);
+  safe(renderAlerts);safe(renderKakao);safe(renderMercury);safe(renderQSide);safe(renderErp);
   safe(stageChart);
   const st=$('#stage').value;$('#stage').innerHTML='<option value="">전체 단계</option>'+D.stages.map((s,i)=>`<option value="${i}">${esc(s)}</option>`).join('');$('#stage').value=st;
   safe(renderList);
@@ -1675,23 +1675,51 @@ $('#tabMercury').addEventListener('click',e=>{const mm=e.target.closest('[data-m
   {const g=e.target.closest('[data-mgo]');if(g){const t=document.getElementById(g.dataset.mgo);if(t)t.scrollIntoView({behavior:'smooth',block:'start'});return}}
   const c=e.target.closest('[data-ms]');if(c){mPreviewId=c.dataset.ms===mSituation().id?null:c.dataset.ms;safe(renderMercury);return}
   if(e.target.closest('#mBack')){mPreviewId=null;safe(renderMercury)}});
+// 'ERP 미등록' (vesta-tools/erp_missing.py): 관리자 출고완료인데 팬스타·나르다 ERP 에 없는 주문.
+const eWhen=s=>s?`${md(s)} ${s.slice(11,16)}`:'—';
+function eLastDue(){const now=Date.now();for(let i=0;i<8;i++){const k=new Date(now+9*36e5-i*864e5),at=Date.parse(k.toISOString().slice(0,10)+'T16:00:00+09:00');
+  if([2,4,5].includes(k.getUTCDay())&&at<=now)return at}return 0}
+function renderErp(){
+  if(!D)return;
+  const E=D.erpMissing,open=(E&&E.open)||[];
+  $('#erpBadge').textContent=open.length||'';$('#erpBadge').style.display=open.length?'':'none';
+  $('#eCount').textContent=E?`${open.length}건`:'';
+  $('#eChecked').textContent=E?`마지막 확인 ${eWhen(E.checkedAt)}`:'아직 확인 전';
+  // A 16:00 that passed 40+ minutes ago without a newer admin / ERP copy means this list may be missing orders.
+  const due=eLastDue(),late=due&&Date.now()-due>40*60e3;
+  const old=E&&late?[['관리자',E.adminAt],['팬스타',E.panstarAt],['나르다',E.nardaAt]].filter(([,t])=>!t||Date.parse(t)<due).map(([n])=>n):[];
+  $('#eWarn').classList.toggle('hidden',!old.length);
+  $('#eWarn').textContent=old.length?`이번 출고 마감 확인이 아직 안 됐어요 (${old.join('·')} 조회 안 됨). 로그인 상태를 확인해 주세요.`:'';
+  const q=$('#gq').value.trim().toLowerCase();
+  const hit=x=>!q||[x.gr,x.name,x.items,x.carrier,...(x.waybills||[])].join(' ').toLowerCase().includes(q);
+  const cells=x=>`<td><button type="button" class="mini" data-ecopy="${esc(x.gr)}" title="눌러서 복사">${esc(x.gr)}</button></td><td>${esc(x.name)}</td><td class="clip" title="${esc(x.items)}">${esc(x.items)}</td><td class="waybill">${(x.waybills||[]).map(esc).join('<br>')||'—'}</td>`;
+  const rows=open.filter(hit);
+  $('#eTable').innerHTML='<thead><tr><th>올라갔어야 할 때</th><th>관리자 출고처리</th><th>그룹번호</th><th>받는 분</th><th>상품</th><th>운송장번호</th><th>확인할 점</th></tr></thead><tbody>'+
+    (rows.map(x=>`<tr><td><b>${eWhen(x.due)}</b></td><td>${eWhen(x.out)}</td>${cells(x)}<td>${x.nardaUnchecked?'팬스타에 없음 · 나르다 확인 안 됨':'팬스타·나르다 모두 없음'}</td></tr>`).join('')
+    ||`<tr><td colspan="7" class="muted">${q?noneMsg():E?'ERP에 빠진 출고가 없어요.':'아직 확인한 적이 없어요.'}</td></tr>`)+'</tbody>';
+  const done=((E&&E.resolved)||[]).filter(hit);
+  $('#eLateCard').classList.toggle('hidden',!done.length);
+  $('#eLate').innerHTML='<thead><tr><th>올라갔어야 할 때</th><th>ERP 오더일</th><th>그룹번호</th><th>받는 분</th><th>상품</th><th>운송장번호</th><th>올라간 곳</th></tr></thead><tbody>'+
+    done.map(x=>`<tr><td>${eWhen(x.due)}</td><td>${md(x.erpDate)}</td>${cells(x)}<td>${esc(x.erp)}</td></tr>`).join('')+'</tbody>'}
+$('#tabErpmiss').addEventListener('click',e=>{const b=e.target.closest('[data-ecopy]');if(b)copy(b.dataset.ecopy)});
 function setTab(t,push){
   $('#tabs').querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
   curTab=t;safe(updatedLine);
   $('#tabShip').classList.toggle('hidden',t!=='ship');$('#tabKakao').classList.toggle('hidden',t!=='kakao');$('#tabQuote').classList.toggle('hidden',t!=='quote');$('#tabMercury').classList.toggle('hidden',t!=='mercury');
+  $('#tabErpmiss').classList.toggle('hidden',t!=='erpmiss');if(t==='erpmiss')safe(renderErp);
   if(t==='quote'){qinit();safe(renderQSide)}
   if(t==='mercury')safe(renderMercury);
   if(push){const u=new URL(location.href);t==='ship'?u.searchParams.delete('tab'):u.searchParams.set('tab',t);history.replaceState(null,'',u)}
   heal()}
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)setTab(b.dataset.tab,true)});
-setTab(['kakao','quote','mercury'].includes(new URLSearchParams(location.search).get('tab'))?new URLSearchParams(location.search).get('tab'):'ship');
+setTab(['kakao','quote','mercury','erpmiss'].includes(new URLSearchParams(location.search).get('tab'))?new URLSearchParams(location.search).get('tab'):'ship');
 async function unlock(pw){const d=await open(pw);if(D)return;D=d;try{sessionStorage.setItem(SS,pw)}catch{}$('#gate')?.remove();$('#app').classList.remove('hidden');render();
   if(!$('#tabQuote').classList.contains('hidden'))qinit();
   try{const req=JSON.parse(localStorage.getItem(RREQ)||'null');if(req&&D.smsIntake&&Date.now()-req.since<40*60e3)watchRefresh(req)}catch{}watchSends();
   loadDone();setInterval(loadDone,60e3);loadMemos();setInterval(loadMemos,60e3);loadODone();setInterval(loadODone,60e3);vaultTag().then(t=>{dataTag=t})}   // other staff's 처리완료 ticks
 $('#gateForm').onsubmit=async e=>{e.preventDefault();const b=$('#pwBtn');b.disabled=true;b.textContent='확인 중…';$('#pwErr').textContent='';
   try{await unlock($('#pw').value)}catch{const e=$('#pwErr');if(e)e.textContent='비밀번호가 맞지 않거나 데이터를 불러오지 못했어요.'}finally{b.disabled=false;b.textContent='들어가기'}};
-$('#gq').addEventListener('input',()=>{renderAlerts();renderList();renderKakao()});
+$('#gq').addEventListener('input',()=>{renderAlerts();renderList();renderKakao();safe(renderErp)});
 $('#xlsxBtn').onclick=downloadExcel;
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)heal()});
 $('#msgText').addEventListener('input',countBytes);
