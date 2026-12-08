@@ -1682,6 +1682,31 @@ function eLastDue(){const now=Date.now();for(let i=0;i<8;i++){const k=new Date(n
 // 관리자 운송방법 decides the ERP: 해운 goes to 팬스타, 항공 to 나르다 (checked 12/08: every registered order matched this).
 let eRoute='';
 const eErp=x=>x.method==='항공'?'나르다':'팬스타';
+// 즐겨찾기 버튼 '매니 여러 건' (user 2026-12-08: the admin search takes one number at a time). The staff drag it to the
+// bookmarks bar once; on their own 관리자 매니다운 page it looks up the pasted 그룹번호 one by one with the page's own list
+// loader, shows them together and ticks them. It only reads; staff choose the 양식 and press 엑셀다운로드. No Claude involved.
+async function vestaMani(){
+  const list=document.querySelector('#nt_order_list_ship_mani'),tr=new URLSearchParams(location.search).get('tr_no');
+  if(!list||!tr){alert('관리자 매니다운 화면을 해운 또는 항공으로 연 뒤에 눌러 주세요.');return}
+  const codes=[...new Set((prompt('베스타에서 복사한 번호를 붙여넣어 주세요.')||'').toUpperCase().match(/GR\d{12}/g)||[])];
+  if(!codes.length)return;
+  const rows=[],missing=[];
+  for(const code of codes){
+    const q=new URLSearchParams({last:0,limit:20,find:'',value:code,or_de_no:'18',or_to_code:'KOR',tr_no:tr,state:'',sdate:'',edate:'',search_delivery:" AND de_no != '' ",logis_type:'',gr_unipass_result:''});
+    const h=await (await fetch('/elpisbbs/ajax.nt_order_list_ship_mani.php?'+q,{method:'POST',credentials:'same-origin'})).text();
+    const t=document.createElement('tbody');t.innerHTML=h;
+    const row=[...t.querySelectorAll("input[name='gr_code[]']")].find(b=>b.value===code);
+    if(row)rows.push(row.closest('tr'));else missing.push(code);
+  }
+  list.replaceChildren(...rows);
+  rows.forEach(r=>{r.querySelector("input[name='gr_code[]']").checked=true});
+  const pager=document.querySelector('#nt_order_list_ship_mani_page3');if(pager)pager.textContent='';
+  if(window.grcheck_cnt)window.grcheck_cnt();
+  alert(`${codes.length}건 중 ${rows.length}건을 불러와 체크했어요.`+(missing.length?`\n못 찾음 ${missing.length}건 (해운/항공이 다른지 확인): ${missing.join(' ')}`:'')+'\n양식을 고르고 엑셀다운로드를 눌러 주세요.');
+}
+$('#eMark').href='javascript:'+encodeURIComponent(`(${vestaMani})()`);
+$('#eMark').addEventListener('click',e=>{e.preventDefault();toast('누르지 말고, 브라우저 즐겨찾기 막대로 끌어다 놓아 주세요.')});
+let eShown=[];
 function renderErp(){
   if(!D)return;
   const E=D.erpMissing,open=(E&&E.open)||[];
@@ -1700,6 +1725,7 @@ function renderErp(){
   $('#eRoute').innerHTML=[['','전체'],['팬스타','팬스타 · 해운'],['나르다','나르다 · 항공']]
     .map(([k,l])=>`<button type="button" class="rbtn${eRoute===k?' on':''}" data-eroute="${k}" role="tab" aria-selected="${eRoute===k}">${l} <b>${open.filter(x=>!k||eErp(x)===k).length}</b></button>`).join('');
   const rows=open.filter(x=>pick(x)&&hit(x));
+  eShown=rows;$('#eCopyAll').textContent=`보이는 ${rows.length}건 번호 복사`;$('#eCopyAll').disabled=!rows.length;
   $('#eTable').innerHTML='<thead><tr><th>올라갔어야 할 때</th><th>관리자 출고처리</th><th>그룹번호</th><th>받는 분</th><th>상품</th><th>운송장번호</th><th>확인할 점</th></tr></thead><tbody>'+
     (rows.map(x=>`<tr><td><b>${eWhen(x.due)}</b></td><td>${eWhen(x.out)}</td>${cells(x)}<td>${eErp(x)}에 없음${x.nardaUnchecked?' · 나르다 확인 안 됨':''}</td></tr>`).join('')
     ||`<tr><td colspan="7" class="muted">${q?noneMsg():E?'ERP에 빠진 출고가 없어요.':'아직 확인한 적이 없어요.'}</td></tr>`)+'</tbody>';
@@ -1707,7 +1733,7 @@ function renderErp(){
   $('#eLateCard').classList.toggle('hidden',!done.length);
   $('#eLate').innerHTML='<thead><tr><th>올라갔어야 할 때</th><th>ERP 오더일</th><th>그룹번호</th><th>받는 분</th><th>상품</th><th>운송장번호</th><th>올라간 곳</th></tr></thead><tbody>'+
     done.map(x=>`<tr><td>${eWhen(x.due)}</td><td>${md(x.erpDate)}</td>${cells(x)}<td>${esc(x.erp)}</td></tr>`).join('')+'</tbody>'}
-$('#tabErpmiss').addEventListener('click',e=>{const r=e.target.closest('[data-eroute]');if(r){eRoute=r.dataset.eroute;renderErp();return}const b=e.target.closest('[data-ecopy]');if(b)copy(b.dataset.ecopy)});
+$('#tabErpmiss').addEventListener('click',e=>{if(e.target.closest('#eCopyAll')){copy(eShown.map(x=>x.gr).join(' '));return}const r=e.target.closest('[data-eroute]');if(r){eRoute=r.dataset.eroute;renderErp();return}const b=e.target.closest('[data-ecopy]');if(b)copy(b.dataset.ecopy)});
 function setTab(t,push){
   $('#tabs').querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
   curTab=t;safe(updatedLine);

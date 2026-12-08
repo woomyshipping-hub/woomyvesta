@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="우마이 베스타">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="style.css?v=780e6091">
+<link rel="stylesheet" href="style.css?v=88115675">
 </head>
 <body>
 <div class="gate" id="gate">
@@ -138,6 +138,11 @@
       <p class="muted small">관리자에서 출고완료했는데 팬스타·나르다 ERP 어디에도 없는 건이에요. 팬스타 출고는 화·목·금이고, 16시 전 출고처리는 그날, 16시 이후는 다음 출고일에 올라가야 해요. 그 출고일 16시에 없으면 여기에 떠요.</p>
       <div class="stale hidden" id="eWarn" role="alert"></div>
       <div class="fbar"><div class="routebar" id="eRoute" role="tablist" aria-label="ERP 선택"></div></div>
+      <div class="fbar"><button type="button" class="btn small-btn" id="eCopyAll">번호 복사</button>
+        <a class="btn small-btn" target="_blank" rel="noopener" href="https://woomyshipping.com/elpisadm/a_order_08.php?value=&amp;or_de_no=18&amp;or_to_code=KOR&amp;tr_no=2">매니다운 해운 ↗</a>
+        <a class="btn small-btn" target="_blank" rel="noopener" href="https://woomyshipping.com/elpisadm/a_order_08.php?value=&amp;or_de_no=18&amp;or_to_code=KOR&amp;tr_no=1">매니다운 항공 ↗</a>
+        <span class="fsep"></span><a class="btn small-btn" id="eMark" href="#" title="즐겨찾기 막대로 끌어다 놓으세요">★ 매니 여러 건</a></div>
+      <p class="muted small">여러 건 받기: ① 처음 한 번만 <b>★ 매니 여러 건</b>을 즐겨찾기 막대로 끌어다 놓기 ② <b>번호 복사</b> ③ 매니다운(해운/항공) 열기 ④ 즐겨찾기 누르고 붙여넣기 ⑤ 양식 고르고 엑셀다운로드</p>
       <div class="tablewrap sheet"><table class="sheet" id="eTable"></table></div>
     </section>
     <section class="card hidden" id="eLateCard">
@@ -269,6 +274,6 @@
     <model-viewer id="q3dView" auto-rotate rotation-per-second="18deg" auto-rotate-delay="0" interaction-prompt="none" camera-orbit="30deg 72deg auto" shadow-intensity="0.6" exposure="1.05" disable-zoom><div slot="progress-bar"></div></model-viewer>
     <p class="q3d-cap" id="q3dCap"></p></div>
 </div>
-<script src="staff.js?v=780e6091"></script>
+<script src="staff.js?v=88115675"></script>
 </body>
 </html>
