@@ -857,3 +857,6 @@ table.sheet td.alertline.k-customs,table.sheet td.alertline.k-handover{font-weig
 @media(max-width:620px){.sg-row{grid-template-columns:minmax(0,1fr) auto}.sg-bar{grid-column:1/-1;grid-row:2}}
 .manybtn{display:flex;width:100%;justify-content:flex-start;margin-top:8px;font-size:var(--fs-sm,14px)}.manybtn.on{border-color:var(--blue);color:var(--blue)}
 .links{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.links .btn{flex:1 1 180px}.btn.kakao{display:flex;width:100%;margin:14px 0;background:#fee500;border-color:#fee500;color:#191600;font-weight:700}.btn.kakao:hover{filter:brightness(.97)}#result .cus-plain{margin-top:0}
+/* 견적서: [상세 URL] right of the 상품명 */
+a.mini.q-urlbtn{margin:0 0 2px 6px;vertical-align:middle;color:var(--blue)!important;border-color:var(--blue)!important}
+#qTable .q-tcell{display:flex;flex-wrap:wrap;align-items:center;gap:6px}#qTable .q-tcell .q-title{flex:1 1 150px;min-width:0;width:auto}#qTable .q-tcell .q-urlbtn{flex:none;margin:0;padding:4px 8px}

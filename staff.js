@@ -897,6 +897,14 @@ function qsFixed(r){const url=String(r.url||''),one=s=>{const P=String(s||'').sp
   const f=one(r.item)||one(r.buyItem);if(!f)return [];
   // chairs ship one per box unless the name gives a count (의자 4개); 이케아 비아코레 is 2 boxes for one unit
   const cnt=(String(r.item)+' '+(r.buyItem||'')).match(/(\d+)\s*(?:개|脚|pcs)/);f.forEach(e=>{if(e.k==='chair')e.n=cnt?+cnt[1]:Math.max(e.n,r.boxes||1)});return f}
+// [상세 URL] right of the 상품명: opens the product page the customer put on the request (ERP ElectronicURL). Typed by people,
+// so quotes, a leading '-' or a missing https:// are repaired; 'offline' and the like get no button. Some requests carry only a photo link.
+function qurl(u){u=String(u||'').trim().replace(/^[^a-z0-9]+|["'\s]+$/gi,'');if(!u)return '';if(!/^https?:\/\//i.test(u))u='https://'+u;
+  try{const x=new URL(u);return /^https?:$/.test(x.protocol)&&/\.[a-z]{2,}$/i.test(x.hostname)?x.href:''}catch{return ''}}
+const qurlImg=u=>/\.(jpe?g|png|webp|gif|avif)(\?|$)/i.test(u)||/^https?:\/\/(m\.media-amazon|image\.rakuten|tshop\.r10s|shop\.r10s)\./i.test(u);
+function qurlBtns(list){const seen=new Set(),L=list.map(x=>({...x,url:qurl(x.url)})).filter(x=>x.url&&!seen.has(x.url)&&seen.add(x.url));
+  return L.map((x,i)=>{const img=qurlImg(x.url);return `<a class="mini q-urlbtn" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" title="${esc((x.item?x.item+' · ':'')+(img?'요청서에 사진 주소만 있어요 · ':'')+x.url.slice(0,120))}">상세 URL${L.length>1?' '+(i+1):''}${img?' (사진)':''} ↗</a>`}).join('')}
+const qsUrls=order=>{const r=(SQ().recent||[]).find(x=>x.order===order);return r?qurlBtns(r.urls&&r.urls.length?r.urls:[{item:r.item,url:r.url}]):''};
 const QAREA=['수도권','경남권','경북권','전남권','충청권','강원권','전북권','제주권'];
 function qsList(){const box=$('#qShipList'),C=qsCands();Q.ship=Q.ship||[];
   if(SQ().recent){const keep=Q.ship.filter(x=>C.some(r=>r.order===x.order));if(keep.length!==Q.ship.length){Q.ship=keep;qsCalc();qsave()}}   // a pick from the customer before must not ride along
@@ -904,7 +912,7 @@ function qsList(){const box=$('#qShipList'),C=qsCands();Q.ship=Q.ship||[];
   if(!qsNames($('#qTo').value).length){box.innerHTML='';return}
   if(!C.length){box.innerHTML=`<p class="small muted">"${esc($('#qTo').value.trim())}" 이름으로 찾은 화물이 없어요.</p>`;return}
   box.innerHTML=`<p class="small"><b>${C.length}건</b> · 견적이 필요한 화물을 고르세요</p>`+C.map(r=>{const on=Q.ship.some(x=>x.order===r.order);
-    return `<label class="qs-c${on?' on':''}"><input type="checkbox" data-qs="${esc(r.order)}"${on?' checked':''}><span><b>${esc(r.buyItem||r.item)}</b>${r.buyItem?` <span class="muted">(${esc(r.item)})</span>`:''}<br>`+
+    return `<label class="qs-c${on?' on':''}"><input type="checkbox" data-qs="${esc(r.order)}"${on?' checked':''}><span><b>${esc(r.buyItem||r.item)}</b>${r.buyItem?` <span class="muted">(${esc(r.item)})</span>`:''}${qsUrls(r.order)}<br>`+
       `<span class="small muted">${esc(r.date.slice(5))} 주문 · ${esc(r.order)}${r.hbl?' · 운송장 '+esc(r.hbl):''} · ${r.kg}kg · ${r.boxes}박스 · ${esc(r.status)}${r.region?' · '+esc(r.region):''}</span></span></label>`}).join('')}
 function qsPick(order,on){const r=(SQ().recent||[]).find(x=>x.order===order);if(!r)return;Q.ship=(Q.ship||[]).filter(x=>x.order!==order);
   Q.no='';   // another shipment = another quote: with the old number the 2-second sync wrote the old quote's lines onto this shipment's row (11/04)
@@ -914,7 +922,7 @@ function qsPick(order,on){const r=(SQ().recent||[]).find(x=>x.order===order);if(
   qsCalc();qsave()}
 function qsCalc(){const S=Q.ship||[];$('#qShipAuto').classList.toggle('hidden',!S.length);
   $('#qShipCalc').innerHTML=S.length?`<div class="tablewrap"><table class="q-edit qs-calc"><thead><tr><th>화물</th><th>W/T kg</th><th>박스</th><th>박스 크기 cm (가로×세로×높이)</th><th>재포장 ₩</th><th>도착 권역</th><th>정액 품목</th></tr></thead><tbody>`+
-    S.map((x,i)=>`<tr data-qsi="${i}"><td class="small"><b>${esc(x.item)}</b><br><span class="muted">${esc(x.order)}</span></td><td><input data-s="kg" class="q-num" inputmode="decimal" value="${esc(x.kg)}"></td>`+
+    S.map((x,i)=>`<tr data-qsi="${i}"><td class="small"><b>${esc(x.item)}</b>${qsUrls(x.order)}<br><span class="muted">${esc(x.order)}</span></td><td><input data-s="kg" class="q-num" inputmode="decimal" value="${esc(x.kg)}"></td>`+
       `<td><input data-s="boxes" class="q-num" inputmode="numeric" value="${esc(x.boxes)}"></td><td><input data-s="dims" value="${esc(x.dims)}"><div class="small muted">${esc(x.dimsWhy)}</div></td>`+
       `<td><input data-s="re" class="q-num" inputmode="numeric" value="${esc(x.re)}"><div class="small muted">${esc(x.reWhy)}</div></td>`+
       `<td><select data-s="region">${QAREA.map(a=>`<option${a===x.region?' selected':''}>${a}</option>`).join('')}</select></td><td>${qsFixCell(x)}</td></tr>`).join('')+'</tbody></table></div>':''}
@@ -958,7 +966,7 @@ function qseApply(x){const t=qseTag(x),S=qseSums(x),n=S.length,kg=qnum(x.kg)||0,
 function qsEdit(){const box=$('#qShipEdit');if(!box||box.contains(document.activeElement))return;const L=Q.lines['배송']||[],S=Q.type==='배송'?(Q.ship||[]):[];
   const on=S.filter(x=>L.some(l=>l[0]==='해외배송비'+qseTag(x)));box.classList.toggle('hidden',!on.length);
   box.innerHTML=on.length?`<table class="q-edit qs-edit"><thead><tr><th>직접 수정</th><th>해외배송비 ₩</th><th>세변합 cm</th><th>재포장비 ₩</th></tr></thead><tbody>`+on.map(x=>{const d=qseDims(x),t=qseTag(x);
-    return `<tr data-qse="${esc(x.order)}"><td class="small"><b>${esc(x.item)}</b></td><td><input data-e="sea" class="q-num" inputmode="numeric" value="${esc((L.find(l=>l[0]==='해외배송비'+t)||[])[2]??'')}"></td>`+
+    return `<tr data-qse="${esc(x.order)}"><td class="small"><b>${esc(x.item)}</b>${qsUrls(x.order)}</td><td><input data-e="sea" class="q-num" inputmode="numeric" value="${esc((L.find(l=>l[0]==='해외배송비'+t)||[])[2]??'')}"></td>`+
       `<td class="qs-boxes">${d.length===3?qseSums(x).map((v,b,a)=>`<label>${a.length>1?`<span class="small muted">박스${b+1}</span>`:''}<input data-e="sum" data-b="${b}" class="q-num" inputmode="numeric" value="${v}"></label>`).join(''):''}</td><td><input data-e="re" class="q-num" inputmode="numeric" value="${esc(x.re||0)}"></td></tr>`}).join('')+
     '</tbody></table>':''}
 function qseSet(name,tag,qty,unit,note){const L=Q.lines['배송'],full=name+tag,i=L.findIndex(l=>l[0]===full);
@@ -987,7 +995,7 @@ function qeditors(){
   if($('#qShipBox').classList.toggle('hidden',Q.type!=='배송')===false){qsList();qsCalc();qsLoadRates()}
   let n=0;const rows=[];
   if(Q.type==='구매'){
-    Q.items.forEach((it,i)=>{rows.push(`<tr data-qi="${i}"><td class="q-n">${++n}</td><td><textarea data-f="title" rows="2" class="q-title" placeholder="상품명">${esc(it.title||'')}</textarea></td><td>${qin('qty',it.qty??1,{num:1})}</td><td><span class="q-cur">¥</span>${qin('price',it.price,{num:1,ph:'1개 가격'})}<div class=\"q-krw\" data-krw=\"${'p'+i}\"></div></td><td>${qin('note',it.note,{ph:qnum(it.price)?yen(it.price):'비고'})}</td><td><button type="button" class="mini" data-qdel="${i}" aria-label="삭제">✕</button></td></tr>`);
+    Q.items.forEach((it,i)=>{rows.push(`<tr data-qi="${i}"><td class="q-n">${++n}</td><td><div class="q-tcell"><textarea data-f="title" rows="2" class="q-title" placeholder="상품명">${esc(it.title||'')}</textarea>${qurlBtns([{url:it.url}])}</div></td><td>${qin('qty',it.qty??1,{num:1})}</td><td><span class="q-cur">¥</span>${qin('price',it.price,{num:1,ph:'1개 가격'})}<div class=\"q-krw\" data-krw=\"${'p'+i}\"></div></td><td>${qin('note',it.note,{ph:qnum(it.price)?yen(it.price):'비고'})}</td><td><button type="button" class="mini" data-qdel="${i}" aria-label="삭제">✕</button></td></tr>`);
       const st=it.state?`<div class="small q-st ${it.state==='fail'?'bad':it.state==='wait'?'wait':''}">${esc(it.msg||'')}</div>`:'',past=qpast(it,i);
       if(st||past||it.url)rows.push(`<tr class="q-sub" data-qi="${i}"><td></td><td colspan="5">${it.url?`<a class="small muted q-link" href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.url.replace(/^https?:\/\/(www\.)?/,'').slice(0,60))} ↗</a>`:''}${st}${past}</td></tr>`)});
     if(!Q.items.length)rows.push('<tr><td></td><td colspan="5" class="muted small">상품이 없어요.</td></tr>');
