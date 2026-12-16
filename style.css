@@ -88,7 +88,7 @@ table.sheet .pill{font-size:var(--fs-xs);padding:1px 7px}
 @media(max-width:720px){.topsearch{min-width:100%}.topsearch input{max-width:none;flex:1}}
 .tag{display:inline-block;font-size:var(--fs-xs);padding:0 5px;margin-left:4px;border-radius:4px;border:1px solid var(--line);color:var(--muted);vertical-align:1px}
 /* reason kinds + filter chips */
-.k-customs{color:var(--bad)}.k-handover{color:var(--warn)}.k-unknown{color:var(--muted)}.k-domestic{color:var(--blue)}.k-delivered{color:var(--good)}
+.k-tax{color:var(--warn)}.k-customs{color:var(--bad)}.k-handover{color:var(--warn)}.k-unknown{color:var(--muted)}.k-domestic{color:var(--blue)}.k-delivered{color:var(--good)}
 table.sheet td.alertline.k-domestic,table.sheet td.alertline.k-delivered{font-weight:400}table.sheet td.alertline.k-customs,table.sheet td.alertline.k-handover{font-weight:600}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
 .chip{font-size:var(--fs-xs);padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:600}
@@ -866,3 +866,5 @@ a.mini.q-urlbtn{margin:0 0 2px 6px;vertical-align:middle;color:var(--blue)!impor
 .cp-now button.cp-exp:hover,.cp-now button.cp-exp[aria-expanded=true]{background:#965800;border-color:#965800;color:#fff}.cp-now button.cp-exp:focus-visible{outline:2px solid #5169ee;outline-offset:2px}
 .cp-now dd p{margin:6px 0 4px;padding:9px 12px;border-radius:8px;background:#fff;font-size:13.5px;font-weight:400;line-height:1.6;letter-spacing:0;color:#3c475c}.cp-now dd p[hidden]{display:none}
 @media(max-width:520px){.cp-now dl{grid-template-columns:1fr;gap:2px}.cp-now dd{margin-bottom:8px}}
+/* 관부가세 납부 대기 */
+.chip.k-tax{color:var(--warn)}.pill.k-tax{background:var(--warn-soft);color:var(--warn);border-color:transparent}#taxTable td{vertical-align:top}#taxTable td small{display:block;margin-top:2px;color:var(--muted)}#taxTable td small.bad{color:var(--bad);font-weight:600}
