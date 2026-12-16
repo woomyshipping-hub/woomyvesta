@@ -25,8 +25,16 @@ const md=s=>{if(!s)return'';const d=new Date(s.slice(0,10)+'T00:00:00+09:00');re
 const mdt=s=>s?md(s)+(/\d\d:\d\d/.test(s.slice(11,16))&&s.slice(11,16)!=='00:00'?' '+s.slice(11,16):''):'';
 const KAKAO='https://pf.kakao.com/_xdetxmG/chat';
 const unipass=e=>`https://unipass.customs.go.kr/csp/index.do?tgMenuId=MYC_MNU_00000450&hblNo=${encodeURIComponent(e.h)}&blYy=${encodeURIComponent(e.y||'')}`;
-// Same card as the staff 통관조회 window (staff.js cusPlain), from public facts only. It never tells a customer to pay,
-// return or destroy anything: a problem says what is seen and points to 상담하기, where staff know the whole story.
+// Same card as the staff 통관조회 window (staff.js cusPlain), from public facts only. It never tells a customer to return
+// or destroy anything, and mentions paying only to one who was already asked to (결재통보): a problem says what is seen and points to 상담하기, where staff know the whole story.
+// 지금 상황 for 결재통보 shows the UNIPASS words themselves, each with a small [설명] button that opens and closes a plain
+// explanation (user, 12/16). 결재통보 = the review is over and 관세·부가세 is awaited (관세사 answers; on our records 397 of 437
+// went on to 수입신고수리, 76% within a day). 반출통고 = stored too long, take it out before the deadline: never say "1일" there.
+const CP_TERMS={'수입(사용소비) 결재통보':'세관 심사가 끝나고 관세·부가세 납부를 기다리는 단계예요. 세금 납부가 확인되면 통관이 끝나요.',
+  '반출통고':'물건이 세관 창고에 오래 있어서, 기한 안에 찾아가라고 세관이 보낸 안내예요. 기한이 지나면 세관이 물건을 처분할 수 있어요.',
+  '반입완료':'물건이 세관 창고에 들어왔다는 뜻이에요.'};
+const cpNow=p=>p.terms?`<dl>${p.terms.map(([k,v],i)=>`<dt>${k}</dt><dd>${esc(v)}${CP_TERMS[v]?`<button type="button" class="cp-exp" data-html2canvas-ignore aria-expanded="false" aria-controls="cpx${i}">설명</button><p id="cpx${i}" hidden>${CP_TERMS[v]}</p>`:''}</dd>`).join('')}</dl>`:`<b>${esc(p.head)}</b>`;
+document.addEventListener('click',e=>{const b=e.target.closest('.cp-exp');if(!b)return;const x=document.getElementById(b.getAttribute('aria-controls'));x.hidden=!x.hidden;b.setAttribute('aria-expanded',String(!x.hidden))});
 function plain(e){
   const u=e.u||{},st=e.st??e.s,air=!!e.air,place=air?(u.p?'인천공항':'한국 공항'):'부산항',wh=air?'공항 세관 창고':'부산 세관 창고';
   const c=u.c||'',g=u.g||'',into=u.i,cleared=u.r,out=u.o,isCleared=!!cleared||/수리|심사완료/.test(c)||st>=3,isOut=!!out||g==='반출완료'||st>=3;
@@ -38,8 +46,9 @@ function plain(e){
   else if(u.x||/검사|검역/.test(g)&&!isCleared){cus={state:'now',title:'세관 검사·검역 중',date:mdt(u.a),text:'세관에서 물품을 직접 확인하는 대상으로 선별돼 결과를 기다리고 있어요.'};
     act={level:'watch',title:'ℹ️ 참고해 주세요',text:'지금은 기다리시면 돼요. 자료가 필요하면 저희가 연락드릴게요.'}}
   else if(isCleared)cus={state:'done',title:'통관 완료',date:mdt(cleared),text:'세관 통관을 마쳤어요.'};
-  else if(/결재통보/.test(c)){cus={state:'now',title:'세관 담당자 확인 중',date:mdt(u.a),text:'수입신고를 세관 담당자가 직접 확인하는 단계예요. 대부분 그대로 통과하지만 하루 이틀 더 걸릴 수 있어요.'};
-    act={level:'watch',title:'ℹ️ 참고해 주세요',text:'지금은 기다리시면 돼요. 세관에서 구매 영수증·인보이스를 요청할 수 있으니 구매 내역을 준비해 두시면 빨라요.'}}
+  else if(/결재통보/.test(c)){cus={state:'now',title:'통관 진행중',date:mdt(u.a),text:g==='반출통고'?'통관이 지연되어 확인 중입니다.':'통관은 약 1일 정도 소요 됩니다.',
+      terms:[['통관진행상태',c],...(g&&g!==c?[['처리단계',g]]:[])]};
+    act={level:'watch',title:'ℹ️ 참고해 주세요',text:'관세·부가세 납부 안내를 받으셨다면 납부해 주세요. 납부가 확인되면 통관이 끝나요.'}}
   else if(/심사진행|수입신고$/.test(c))cus={state:'now',title:'통관 심사 중',date:mdt(u.a),text:'수입신고를 마치고 세관에서 심사하고 있어요. 문제가 없으면 곧 통관이 끝나요.'};
   else if(/통관목록/.test(c))cus={state:'now',title:'통관 심사 중',date:mdt(u.a),text:'간이 통관 목록이 접수돼 세관 심사를 기다리고 있어요.'};
   else if(into&&inDays>=3&&/수입신고전/.test(c)){cus={state:'bad',title:'통관 시작 전',date:mdt(into),text:`${md(into)}에 ${wh}에 들어왔지만 아직 수입신고가 접수되지 않았어요.`};
@@ -57,7 +66,7 @@ function plain(e){
       text:(st>=4?'국내 배송까지 모두 끝났어요.':isOut?'세관 창고에서 나와 국내 택배로 넘어갔어요.':'통관이 끝나면 국내 택배로 넘어가요.')+(isOut&&e.n?` 택배사 ${e.c||'—'} · 운송장 ${e.n}`:'')}];
   const now=act&&act.level==='need'?cus:[...rows].reverse().find(r=>r.state==='now')||[...rows].reverse().find(r=>r.state==='done')||rows[0];
   const head=now===cus?cus.title:now.title==='국내 배송'?'통관 완료 · 국내 배송 중':now.title==='부산항 도착'&&now.state==='now'?'바다를 건너오는 중':now.title==='한국 도착'&&now.state==='now'?(airLate?'도착·통관 확인 중':'비행기로 오는 중'):now.state==='now'&&/출/.test(now.title)?`${now.title} 준비 중`:now.title;
-  return {rows,act,head,tone:act?act.level:st>=4||isCleared?'good':'now'};
+  return {rows,act,head,terms:now===cus&&cus.terms,tone:act?act.level:st>=4||isCleared?'good':'now'};
 }
 function render(e){
   const p=plain(e),st=e.st??e.s;
@@ -66,7 +75,7 @@ function render(e){
   const nos=(e.n||'').split(/\s+/).filter(Boolean),track=TRACK[e.c];
   $('#cusPlain').innerHTML=`<div class="cp-top"><span class="cp-brand">우마이직구 · 배송 진행 안내${e.air?' · ✈ 항공':''}</span><span class="cp-when">${fmt(e.od)} 주문</span></div>`+
     `<div class="cp-id"><span>운송장</span> <b>${nos.map(esc).join(' · ')||'아직 없음'}</b></div>`+
-    `<div class="cp-now ${p.tone}"><span>지금 상황</span><b>${esc(p.head)}</b></div>`+act+
+    `<div class="cp-now ${p.tone}"><span>지금 상황</span>${cpNow(p)}</div>`+act+
     `<ol class="cp-steps">${p.rows.map(r=>`<li class="${r.state}"><div class="cp-h"><b>${esc(r.title)}</b><span>${esc(r.date||'')}</span></div><p>${esc(r.text)}</p></li>`).join('')}</ol>`;
   $('#links').innerHTML=(track?nos.map((n,i)=>`<a class="btn" href="${track(n)}" target="_blank" rel="noopener">${esc(e.c)} 조회${nos.length>1?` ${i+1}`:''} ↗</a>`).join(''):'')+
     (e.h&&e.ob?`<a class="btn" href="${unipass(e)}" target="_blank" rel="noopener">유니패스 원문 보기 ↗</a>`:'');

@@ -860,3 +860,9 @@ table.sheet td.alertline.k-customs,table.sheet td.alertline.k-handover{font-weig
 /* 견적서: [상세 URL] right of the 상품명 */
 a.mini.q-urlbtn{margin:0 0 2px 6px;vertical-align:middle;color:var(--blue)!important;border-color:var(--blue)!important}
 #qTable .q-tcell{display:flex;flex-wrap:wrap;align-items:center;gap:6px}#qTable .q-tcell .q-title{flex:1 1 150px;min-width:0;width:auto}#qTable .q-tcell .q-urlbtn{flex:none;margin:0;padding:4px 8px}
+/* 통관 안내 · 지금 상황: UNIPASS words with a [설명] button each */
+.cp-now dl{margin:6px 0 0;display:grid;grid-template-columns:auto 1fr;gap:6px 14px;align-items:baseline}.cp-now dt{font-size:14.5px;color:#4f5a70}.cp-now dd{margin:0;font-size:19px;font-weight:700;letter-spacing:-.02em;color:#b06a0a;word-break:keep-all}
+.cp-now button.cp-exp{margin:0 0 0 8px;padding:3px 9px;min-height:0;width:auto;font:inherit;font-size:12px;font-weight:600;line-height:1.4;border:1px solid #dda94f;border-radius:999px;background:#fff;color:#965800;cursor:pointer;vertical-align:3px;letter-spacing:0}
+.cp-now button.cp-exp:hover,.cp-now button.cp-exp[aria-expanded=true]{background:#965800;border-color:#965800;color:#fff}.cp-now button.cp-exp:focus-visible{outline:2px solid #5169ee;outline-offset:2px}
+.cp-now dd p{margin:6px 0 4px;padding:9px 12px;border-radius:8px;background:#fff;font-size:13.5px;font-weight:400;line-height:1.6;letter-spacing:0;color:#3c475c}.cp-now dd p[hidden]{display:none}
+@media(max-width:520px){.cp-now dl{grid-template-columns:1fr;gap:2px}.cp-now dd{margin-bottom:8px}}

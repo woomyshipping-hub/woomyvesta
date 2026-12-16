@@ -358,6 +358,14 @@ for(const id of ['alerts','orders','mTable']){const t=document.getElementById(id
 const dt=s=>s?s.replace('T',' ').slice(0,16):'—';
 const PORTS={osaka:'오사카',tokyo:'도쿄',kobe:'고베',yokohama:'요코하마',hakata:'하카타',fukuoka:'후쿠오카',shimonoseki:'시모노세키',nagoya:'나고야'};
 const mdt=s=>s?md(s)+(/\d{2}:\d{2}/.test(s.slice(11,16))&&s.slice(11,16)!=='00:00'?' '+s.slice(11,16):''):'';
+// 지금 상황 for 결재통보 shows the UNIPASS words themselves, each with a small [설명] button that opens and closes a plain
+// explanation (user, 12/16). 결재통보 = the review is over and 관세·부가세 is awaited (관세사 answers; on our records 397 of 437
+// went on to 수입신고수리, 76% within a day). 반출통고 = stored too long, take it out before the deadline: never say "1일" there.
+const CP_TERMS={'수입(사용소비) 결재통보':'세관 심사가 끝나고 관세·부가세 납부를 기다리는 단계예요. 세금 납부가 확인되면 통관이 끝나요.',
+  '반출통고':'물건이 세관 창고에 오래 있어서, 기한 안에 찾아가라고 세관이 보낸 안내예요. 기한이 지나면 세관이 물건을 처분할 수 있어요.',
+  '반입완료':'물건이 세관 창고에 들어왔다는 뜻이에요.'};
+const cpNow=p=>p.terms?`<dl>${p.terms.map(([k,v],i)=>`<dt>${k}</dt><dd>${esc(v)}${CP_TERMS[v]?`<button type="button" class="cp-exp" data-html2canvas-ignore aria-expanded="false" aria-controls="cpx${i}">설명</button><p id="cpx${i}" hidden>${CP_TERMS[v]}</p>`:''}</dd>`).join('')}</dl>`:`<b>${esc(p.head)}</b>`;
+document.addEventListener('click',e=>{const b=e.target.closest('.cp-exp');if(!b)return;const x=document.getElementById(b.getAttribute('aria-controls'));x.hidden=!x.hidden;b.setAttribute('aria-expanded',String(!x.hidden))});
 function cusPlain(o){
   const u=o.unipass||{},steps=u.steps||[],info=Object.fromEntries(u.info||[]);
   const at=re=>(steps.find(s=>re.test(s.step||''))||{}).at||'';
@@ -395,8 +403,9 @@ function cusPlain(o){
     act={level:'watch',text:'지금은 기다리시면 돼요. 세관에서 구매 영수증·상품 설명 같은 자료를 요청하면 바로 알려 드릴게요.'}}
   else if(isCleared)cus={state:'done',title:'통관 완료',date:mdt(cleared),text:'세관 통관을 마쳤어요.'};
   else if(/결재통보/.test(u.customs||'')){
-    cus={state:'now',title:'세관 담당자 확인 중',date:mdt(u.customsAt),text:'수입신고를 세관 담당자가 직접 확인하는 단계예요. 대부분 그대로 통과하지만 하루 이틀 더 걸릴 수 있어요.'};
-    act={level:'watch',text:'지금은 기다리시면 돼요. 세관에서 구매 영수증·인보이스를 요청할 수 있으니 구매 내역을 준비해 두시면 빨라요.'}}
+    cus={state:'now',title:'통관 진행중',date:mdt(u.customsAt),text:u.cargo==='반출통고'?'통관이 지연되어 확인 중입니다.':'통관은 약 1일 정도 소요 됩니다.',
+      terms:[['통관진행상태',u.customs],...(u.cargo&&u.cargo!==u.customs?[['처리단계',u.cargo]]:[])]};
+    act={level:'watch',text:'관세·부가세 납부 안내를 받으셨다면 납부해 주세요. 납부가 확인되면 통관이 끝나요.'}}
   else if(/심사진행|수입신고$/.test(u.customs||''))cus={state:'now',title:'통관 심사 중',date:mdt(u.customsAt),text:'수입신고를 마치고 세관에서 심사하고 있어요. 문제가 없으면 곧 통관이 끝나요.'};
   else if(/통관목록/.test(u.customs||''))cus={state:'now',title:'통관 심사 중',date:mdt(u.customsAt),text:'간이 통관 목록이 접수돼 세관 심사를 기다리고 있어요.'};
   else if(stall)({cus,act}=stall);
@@ -417,7 +426,7 @@ function cusPlain(o){
         (isOut&&o.courierNo?` 택배사 ${o.courier||'—'} · 운송장 ${o.courierNo}`:'')}];
   const now=act&&act.level==='need'?cus:[...rows].reverse().find(r=>r.state==='now')||[...rows].reverse().find(r=>r.state==='done')||rows[0];
   const head=now===cus?cus.title:now.title==='국내 배송'?'통관 완료 · 국내 배송 중':now.title==='부산항 도착'&&now.state==='now'?'바다를 건너오는 중':now.title==='한국 도착'&&now.state==='now'?(airLate?'도착·통관 확인 중':'비행기로 오는 중'):now.title==='일본 출항'&&now.state==='now'?'일본 출항 준비 중':now.title==='일본 출발'&&now.state==='now'?'일본 출발 준비 중':now.title;
-  return {rows,act,head,tone:act?act.level:o.stage>=4||isCleared?'good':'now',staff:stall&&stall.staff};
+  return {rows,act,head,terms:now===cus&&cus.terms,tone:act?act.level:o.stage>=4||isCleared?'good':'now',staff:stall&&stall.staff};
 }
 function plainHtml(o){
   const p=cusPlain(o),u=o.unipass||{};
@@ -425,7 +434,7 @@ function plainHtml(o){
     `<div class="cp-act ok"><b>✓ 지금은 따로 하실 일이 없어요</b><p>진행되는 대로 저희가 확인하고 있어요.</p></div>`;
   return `<div class="cp-top"><span class="cp-brand">우마이직구 · 수입 통관 진행 안내${o.route?' · ✈ 항공':''}</span><span class="cp-when">${u.checkedAt?esc(when(u.checkedAt))+' 기준':''}</span></div>`+
     `<div class="cp-id"><b>${esc(adm(o))}</b>${part(o)?` · ${esc(part(o))}`:''} · ${esc(o.item||'')}<br><span>받는 분 ${esc(o.name||'—')} · H B/L ${esc(o.hbl||'—')}</span></div>`+
-    `<div class="cp-now ${p.tone}"><span>지금 상황</span><b>${esc(p.head)}</b></div>`+act+
+    `<div class="cp-now ${p.tone}"><span>지금 상황</span>${cpNow(p)}</div>`+act+
     `<ol class="cp-steps">${p.rows.map(r=>`<li class="${r.state}"><div class="cp-h"><b>${esc(r.title)}</b><span>${esc(r.date||'')}</span></div><p>${esc(r.text)}</p></li>`).join('')}</ol>`;
 }
 // 이미지 복사: the plain card as a PNG on the clipboard (paste into 카카오톡); saved as a file where the browser blocks it.
