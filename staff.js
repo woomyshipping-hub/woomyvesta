@@ -33,8 +33,8 @@ let D=null;
 const adm=o=>o.order.replace(/(_add)?(\(.*\))?$/i,'').replace(/_/g,'');
 const part=o=>{const m=o.order.match(/\((.*)\)$/);return m?`${m[1].toUpperCase()}상자`:/_add$/i.test(o.order)?'추가 상자':''};
 const unipass=o=>`https://unipass.customs.go.kr/csp/index.do?tgMenuId=MYC_MNU_00000450&hblNo=${encodeURIComponent(o.hbl)}&blYy=${encodeURIComponent(o.blYy||'')}`;
-const KIND={customs:['통관 미완료','k-customs'],handover:['택배 인계 지연','k-handover'],unknown:['확인 전','k-unknown'],
-  domestic:['국내배송 진행중','k-domestic'],delivered:['국내배송 완료 · ERP 미반영','k-delivered']};
+const KIND={customs:['통관 지연','k-customs'],handover:['택배 지연','k-handover'],unknown:['도착 기록 없음','k-unknown'],
+  domestic:['국내배송 지연','k-domestic'],delivered:['국내배송 완료 · ERP 미반영','k-delivered']};
 let kindFilter='',shownAlerts=[];
 // The search box at the top filters both tabs, so an empty table says which word hides the rows.
 const noneMsg=()=>{const q=$('#gq').value.trim();return q?`‘${esc(q)}’ 검색 결과가 없어요. <button type="button" class="mini" data-clearq>검색어 지우기</button>`:'조건에 맞는 주문이 없어요.'};
@@ -47,7 +47,7 @@ function row(o,why){   // why: Mercury's reason (own column on the right, added 
   const cp=n=>`<button class="copybtn" data-copy="${esc(n)}" title="운송장번호 복사" aria-label="운송장번호 복사">⧉</button>`;
   const no=o.courierNo?o.courierNo.split(/\s+/).map(n=>(link?`<a href="${link(n)}" target="_blank" rel="noopener">${esc(n)}</a>`:esc(n))+cp(n)).join('<br>'):'—';
   const since=o.sinceDeparture!=null&&o.stage<4?`+${o.sinceDeparture}일`:'';
-  const dm=o.doneMark,nf=!dm&&!o.alerts.length&&o.notified,alerts=nf?`💬 ${md(nf.at)} 카카오 안내: "${nf.quote}" · ${nf.alert}`:dm?['✓ 완료 처리',...new Set([ODMEMO[dm.how]??dm.how,dm.memo].filter(Boolean)),dm.ts&&when(dm.ts)].filter(Boolean).join(' · '):o.alerts.join(' · ');
+  const dm=o.doneMark,nf=!dm&&!o.alerts.length&&o.notified,alerts=nf?`💬 ${md(nf.at)} 카카오 안내: "${nf.quote}" · ${nf.alert}`:dm?['✓ 완료 처리',...new Set([ODMEMO[dm.how]??dm.how,dm.memo].filter(Boolean)),dm.ts&&when(dm.ts)].filter(Boolean).join(' · '):o.alerts.join(' · ')||o.unseen||'';
   return `<tr${o.alerts.length||why?' class="warnrow"':''}>
   <td>${o.alerts.length||why?`<button class="mini odbtn" data-od="${esc(o.order)}" title="독차 등으로 이미 나간 주문을 완료로 넘기기">완료</button>`:
     dm?`<button class="mini" data-odundo="${esc(o.order)}" title="완료 처리를 취소하고 원래 상태로">되돌리기</button>`:''}</td>
@@ -61,7 +61,7 @@ function row(o,why){   // why: Mercury's reason (own column on the right, added 
   <td>${esc(o.courier||'미정')}</td>
   <td class="msgcell">${msgCell(o)}</td></tr>`;
 }
-const HEAD='<thead><tr><th title="독차 등으로 이미 나간 주문을 완료로 넘기기 · 완료 처리한 주문은 되돌리기">완료</th><th>통관</th><th>주문번호</th><th>운송장번호</th><th>받는 분</th><th title="알림 대상: 우마이직구 요청서 작성자 (구매대행 사업자 또는 본인)">작성자</th><th>상품</th><th>단계</th><th>확인할 점</th><th>특송업체 픽업</th><th>해운 출발</th><th>국내 도착</th><th title="해운 출발 후 지난 영업일 (+1일까지 정상, +2일부터 확인)">경과</th><th>택배사</th><th title="작성자에게 지연 안내 문자 (우마이직구 관리자에서 발송)">문자</th></tr></thead>';
+const HEAD='<thead><tr><th title="독차 등으로 이미 나간 주문을 완료로 넘기기 · 완료 처리한 주문은 되돌리기">완료</th><th>통관</th><th>주문번호</th><th>운송장번호</th><th>받는 분</th><th title="알림 대상: 우마이직구 요청서 작성자 (구매대행 사업자 또는 본인)">작성자</th><th>상품</th><th>단계</th><th>확인할 점</th><th>특송업체 픽업</th><th>해운 출발</th><th>국내 도착</th><th title="해운·항공 출발 후 지난 영업일 (지연은 도착일·통관 완료일부터 따로 계산)">경과</th><th>택배사</th><th title="작성자에게 지연 안내 문자 (우마이직구 관리자에서 발송)">문자</th></tr></thead>';
 const matches=(o,q)=>!q||[o.order,adm(o),o.hbl,o.courierNo,o.item,o.name,o.route&&'나르다 항공 narda air',o.writer&&o.writer.name,o.writer&&o.writer.id,o.writer&&o.writer.box,o.courier,D.stages[o.stage],o.alerts.join(' ')].some(v=>String(v||'').toLowerCase().includes(q));
 // 정렬: click a column title (not its border) to sort ▲, again ▼, a third time back to the default order.
 const KORDER={customs:0,handover:1,unknown:2,domestic:3};
@@ -91,13 +91,14 @@ function routeBar(el,scope,cur,rows){const n=rows.filter(o=>o.route).length,all=
 document.addEventListener('click',e=>{const b=e.target.closest('[data-route]');if(!b||!D)return;
   if(b.dataset.rscope==='alert'){alertRoute=b.dataset.route;renderAlerts()}else{listRoute=b.dataset.route;renderList()}});
 function renderAlerts(){
-  const q=$('#gq').value.trim().toLowerCase(),allAl=D.orders.filter(o=>o.alerts.length),al=allAl.filter(o=>inRoute(alertRoute,o)),dn=D.orders.filter(o=>inRoute(alertRoute,o)&&o.doneMark&&o._base.alerts.length),nt=D.orders.filter(o=>inRoute(alertRoute,o)&&o.notified&&!o.doneMark);
+  const q=$('#gq').value.trim().toLowerCase(),allAl=D.orders.filter(o=>o.alerts.length),al=allAl.filter(o=>inRoute(alertRoute,o)),dn=D.orders.filter(o=>inRoute(alertRoute,o)&&o.doneMark&&o._base.alerts.length),nt=D.orders.filter(o=>inRoute(alertRoute,o)&&o.notified&&!o.doneMark),us=D.orders.filter(o=>inRoute(alertRoute,o)&&o.unseen&&!o.doneMark);
   routeBar('#alertRoute','alert',alertRoute,allAl);
   const kinds={};al.forEach(o=>{if(o.kind)kinds[o.kind]=(kinds[o.kind]||0)+1});
-  if(kindFilter&&!['done','told'].includes(kindFilter)&&!kinds[kindFilter])kindFilter='';
+  if(kindFilter&&!['done','told','unseen'].includes(kindFilter)&&!kinds[kindFilter])kindFilter='';
   if(kindFilter==='told'&&!nt.length)kindFilter='';
+  if(kindFilter==='unseen'&&!us.length)kindFilter='';
   if(kindFilter==='done'&&!dn.length)kindFilter='';
-  const pick=()=>kindFilter==='told'?nt.filter(o=>matches(o,q)):kindFilter==='done'?dn.filter(o=>matches(o,q)):al.filter(o=>(!kindFilter||o.kind===kindFilter)&&matches(o,q));
+  const pick=()=>kindFilter==='unseen'?us.filter(o=>matches(o,q)):kindFilter==='told'?nt.filter(o=>matches(o,q)):kindFilter==='done'?dn.filter(o=>matches(o,q)):al.filter(o=>(!kindFilter||o.kind===kindFilter)&&matches(o,q));
   let shown=pick();alertHits=q?al.filter(o=>matches(o,q)).length+dn.filter(o=>matches(o,q)).length+nt.filter(o=>matches(o,q)).length:0;
   // a search hit hidden by the chip filter: switch to the chip that holds it instead of saying "no results"
   if(q&&!shown.length&&alertHits){kindFilter=al.some(o=>matches(o,q))?'':dn.some(o=>matches(o,q))?'done':'told';shown=pick()}
@@ -105,9 +106,11 @@ function renderAlerts(){
   $('#kindChips').innerHTML=`<button class="chip${kindFilter?'':' on'}" data-kind="">전체 ${al.length}</button>`+
     Object.entries(KIND).filter(([k])=>kinds[k]).map(([k,[label,cls]])=>`<button class="chip ${cls}${kindFilter===k?' on':''}" data-kind="${k}">${esc(label)} ${kinds[k]}</button>`).join('')+
     (dn.length?`<button class="chip k-done${kindFilter==='done'?' on':''}" data-kind="done" title="독차 등으로 직원이 완료로 넘긴 주문">✓ 완료 처리 ${dn.length}</button>`:'')+
-    (nt.length?`<button class="chip k-done${kindFilter==='told'?' on':''}" data-kind="told" title="카카오에서 고객에게 상황을 이미 전달한 주문. 사유가 바뀌거나 14일이 지나면 다시 올라와요">💬 카카오 안내됨 ${nt.length}</button>`:'');
+    (nt.length?`<button class="chip k-done${kindFilter==='told'?' on':''}" data-kind="told" title="카카오에서 고객에게 상황을 이미 전달한 주문. 사유가 바뀌거나 14일이 지나면 다시 올라와요">💬 카카오 안내됨 ${nt.length}</button>`:'')+
+    (us.length?`<button class="chip k-unknown${kindFilter==='unseen'?' on':''}" data-kind="unseen" title="택배사 조회가 막혀 배송됐는지 확인할 수 없는 주문. 지연 건수에는 넣지 않아요">택배 조회 불가 ${us.length}</button>`:'');
   if(kindFilter==='done')$('#alertCount').textContent=`완료 처리 ${shown.length}건`;
   if(kindFilter==='told')$('#alertCount').textContent=`카카오 안내됨 ${shown.length}건`;
+  if(kindFilter==='unseen')$('#alertCount').textContent=`택배 조회 불가 ${shown.length}건 (지연 아님)`;
   shownAlerts=sorted(shown,'alerts');
   $('#alerts').innerHTML=HEAD+'<tbody>'+(shownAlerts.map(row).join('')||`<tr><td colspan="15" class="muted">${noneMsg()}</td></tr>`)+'</tbody>';
   searchLayout();
@@ -222,7 +225,7 @@ function render(){
   // Cards in the order staff should look at them; each jumps to the table holding those orders.
   $('#kpis').innerHTML=`<button class="kpi alert" data-go="alert"><span>확인 필요</span><b>${D.alerts.toLocaleString()}</b></button>`+
     KPI_ORDER.map(s=>D.stages.indexOf(s)).filter(i=>i>=0).map(i=>`<button class="kpi" data-go="${i}"><span>${esc(D.stages[i]==='해운 출발'?'해운·항공 출발':D.stages[i])}</span><b>${(D.summary[D.stages[i]]||0).toLocaleString()}</b></button>`).join('');
-  $('#rules').textContent='';
+  $('#rules').textContent='기준(영업일): 통관은 도착 후 해운 3일 · 항공 2일, 택배는 통관 완료 후 3일이 지나도 끝나지 않은 주문. 반출통고·검사·검역·보류는 바로 올라와요.';
   safe(renderAlerts);safe(renderKakao);safe(renderMercury);safe(renderQSide);safe(renderErp);
   safe(stageChart);
   const st=$('#stage').value;$('#stage').innerHTML='<option value="">전체 단계</option>'+D.stages.map((s,i)=>`<option value="${i}">${esc(s)}</option>`).join('');$('#stage').value=st;
@@ -259,7 +262,7 @@ async function downloadExcel(){
 const bytes=s=>[...s].reduce((n,c)=>n+(c.charCodeAt(0)>127?2:1),0);
 // The admin sends plain SMS, cut at 90 bytes (Korean = 2 bytes), so the reason is the short label, and a shorter
 // wording is used when a long order number or name would still not fit.
-const SMS_REASON={customs:'통관 미완료',handover:'택배 인계 지연',domestic:'국내배송 지연',unknown:'통관·배송 확인 중'};
+const SMS_REASON={customs:'통관 지연',handover:'택배 배송 지연',domestic:'국내배송 지연',unknown:'통관·배송 확인 중'};
 function message(o){
   const why=SMS_REASON[o.kind]||'배송 지연',n=o.sinceDeparture??'';
   const full=`${adm(o)}건 ${o.name}님의 상품이 ${why} 사유로 ${n}일 지연되고 있습니다.`;
@@ -376,7 +379,7 @@ function cusPlain(o){
   // 나르다 (NARDA AIR) orders fly: 일본 출발 → 한국 도착 (공항) → 통관 → 국내 배송. 나르다 gives no arrival date, so a
   // CJ scan (stage ≥ 3) is what says the parcel has landed and cleared.
   const air=!!o.route,place=air?(/ICN|인천/.test(info['양륙항']||'')?'인천공항':'한국 공항'):'부산항',wh=air?'공항 세관 창고':'부산 세관 창고';
-  const arrived=u.arrival||o.arDate||(air&&o.stage>=3?'-':''),airLate=air&&!arrived&&(o.sinceDeparture||0)>=2;
+  const arrived=u.arrival||o.arDate||(air&&o.stage>=3?'-':''),airLate=air&&!arrived&&(o.sinceDeparture||0)>=3;
   // 통관 신고가 멈춤: in the bonded warehouse 3+ days and still 수입신고전 (no declaration filed). Usually the goods need a
   // full 수입신고 with taxes (담배·주류 are not cleared through the simple 목록통관) or papers, so the customer has to choose.
   // 특송 cargo may stay in the warehouse 2 months at most (UNIPASS 부가사항), so the deadline goes in the message.
