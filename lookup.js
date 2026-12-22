@@ -10,6 +10,8 @@ async function sha(s){const b=await crypto.subtle.digest('SHA-256',new TextEncod
 async function phoneKey(p){const enc=new TextEncoder(),k=await crypto.subtle.importKey('raw',enc.encode(await sha(`PHONE|${p}`)),'PBKDF2',false,['deriveBits']);
   const b=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:enc.encode('woomy-vesta-lookup-v1'),iterations:150000},k,256);
   return Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('')}
+// CJ's own tracking page answers 403 from some connections (ours since 12/08), so CJ also gets a Naver search button (user, 12/22).
+const naver=n=>`https://search.naver.com/search.naver?query=${encodeURIComponent('CJ대한통운 '+n)}`;
 const TRACK={'CJ대한통운':n=>`https://trace.cjlogistics.com/next/tracking.html?wblNo=${encodeURIComponent(n)}`,
  '경동택배':n=>`https://kdexp.com/service/delivery/etc/delivery.do?barcode=${encodeURIComponent(n)}`,
  '일양로지스':n=>`https://www.ilyanglogis.com/functionality/card_form_waybill.asp?hawb_no=${encodeURIComponent(n)}`};
@@ -77,7 +79,7 @@ function render(e){
     `<div class="cp-id"><span>운송장</span> <b>${nos.map(esc).join(' · ')||'아직 없음'}</b></div>`+
     `<div class="cp-now ${p.tone}"><span>지금 상황</span>${cpNow(p)}</div>`+act+
     `<ol class="cp-steps">${p.rows.map(r=>`<li class="${r.state}"><div class="cp-h"><b>${esc(r.title)}</b><span>${esc(r.date||'')}</span></div><p>${esc(r.text)}</p></li>`).join('')}</ol>`;
-  $('#links').innerHTML=(track?nos.map((n,i)=>`<a class="btn" href="${track(n)}" target="_blank" rel="noopener">${esc(e.c)} 조회${nos.length>1?` ${i+1}`:''} ↗</a>`).join(''):'')+
+  $('#links').innerHTML=(track?nos.map((n,i)=>`<a class="btn" href="${track(n)}" target="_blank" rel="noopener">${esc(e.c)} 조회${nos.length>1?` ${i+1}`:''} ↗</a>`+(e.c==='CJ대한통운'?`<a class="btn" href="${naver(n)}" target="_blank" rel="noopener">네이버에서 조회${nos.length>1?` ${i+1}`:''} ↗</a>`:'')).join(''):'')+
     (e.h&&e.ob?`<a class="btn" href="${unipass(e)}" target="_blank" rel="noopener">유니패스 원문 보기 ↗</a>`:'');
   $('#result').classList.remove('hidden');$('#result').scrollIntoView({behavior:'smooth',block:'start'});
 }

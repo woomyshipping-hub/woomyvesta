@@ -22,6 +22,8 @@ async function open(pw){const d=await unseal('data/staff-vault.json',pw);PW=pw;P
 // fetched the first time a popup needs them.
 let PH=null;
 const photosFor=()=>PH||(PH=PW?unseal('data/staff-photos.json',PW).catch(()=>{PH=null;return {}}):Promise.resolve({}));
+// CJ's own tracking page answers 403 from some connections (ours since 12/08), so CJ also gets a Naver search button (user, 12/22).
+const naver=n=>`https://search.naver.com/search.naver?query=${encodeURIComponent('CJ대한통운 '+n)}`;
 const TRACK={'CJ대한통운':n=>`https://trace.cjlogistics.com/next/tracking.html?wblNo=${encodeURIComponent(n)}`,
  '경동택배':n=>`https://kdexp.com/service/delivery/etc/delivery.do?barcode=${encodeURIComponent(n)}`,
  '일양로지스':n=>`https://www.ilyanglogis.com/functionality/card_form_waybill.asp?hawb_no=${encodeURIComponent(n)}`};
@@ -45,7 +47,7 @@ const KPI_ORDER=['통관 시작','국내배송','해운 출발','특송업체 �
 function row(o,why){   // why: Mercury's reason (own column on the right, added by renderMercury); the 완료 button is offered even when the order has no alert
   const link=TRACK[o.courier];
   const cp=n=>`<button class="copybtn" data-copy="${esc(n)}" title="운송장번호 복사" aria-label="운송장번호 복사">⧉</button>`;
-  const no=o.courierNo?o.courierNo.split(/\s+/).map(n=>(link?`<a href="${link(n)}" target="_blank" rel="noopener">${esc(n)}</a>`:esc(n))+cp(n)).join('<br>'):'—';
+  const no=o.courierNo?o.courierNo.split(/\s+/).map(n=>(link?`<a href="${link(n)}" target="_blank" rel="noopener">${esc(n)}</a>`:esc(n))+cp(n)+(o.courier==='CJ대한통운'?` <a class="mini" href="${naver(n)}" target="_blank" rel="noopener">네이버에서 조회 ↗</a>`:'')).join('<br>'):'—';
   const since=o.sinceDeparture!=null&&o.stage<4?`+${o.sinceDeparture}일`:'';
   const dm=o.doneMark,nf=!dm&&!o.alerts.length&&o.notified,alerts=nf?`💬 ${md(nf.at)} 카카오 안내: "${nf.quote}" · ${nf.alert}`:dm?['✓ 완료 처리',...new Set([ODMEMO[dm.how]??dm.how,dm.memo].filter(Boolean)),dm.ts&&when(dm.ts)].filter(Boolean).join(' · '):o.alerts.join(' · ')||o.unseen||'';
   return `<tr${o.alerts.length||why?' class="warnrow"':''}>
