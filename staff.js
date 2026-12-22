@@ -392,7 +392,7 @@ function cusPlain(o){
   const port=(info['적재항']||'').split(':').pop().split(',')[0].trim().toLowerCase();
   const all=[u.cargo,u.customs,...steps.map(s=>s.step)].join(' ');
   const into=at(/반입신고/),cleared=u.clearedAt||at(/수입신고수리|통관목록심사완료/),out=u.releasedAt||at(/반출신고/);
-  const isCleared=!!cleared||/수리|심사완료/.test(u.customs||'')||o.stage>=3,isOut=!!out||u.cargo==='반출완료'||o.stage>=3;
+  const isCleared=!!cleared||/수리(?!\s*전)|심사완료/.test(u.customs||'')||o.stage>=3,isOut=!!out||u.cargo==='반출완료'||o.stage>=3;
   // 나르다 (NARDA AIR) orders fly: 일본 출발 → 한국 도착 (공항) → 통관 → 국내 배송. 나르다 gives no arrival date, so a
   // CJ scan (stage ≥ 3) is what says the parcel has landed and cleared.
   const air=!!o.route,place=air?(/ICN|인천/.test(info['양륙항']||'')?'인천공항':'한국 공항'):'부산항',wh=air?'공항 세관 창고':'부산 세관 창고';
@@ -426,7 +426,7 @@ function cusPlain(o){
     cus={state:'now',title:'통관 진행중',date:mdt(u.customsAt),text:u.cargo==='반출통고'?'통관이 지연되어 확인 중입니다.':'통관은 약 1일 정도 소요 됩니다.',
       terms:[['통관진행상태',u.customs],...(u.cargo&&u.cargo!==u.customs?[['처리단계',u.cargo]]:[])]};
     act={level:'watch',text:'관세·부가세 납부 안내를 받으셨다면 납부해 주세요. 납부가 확인되면 통관이 끝나요.'}}
-  else if(/심사진행|수입신고$/.test(u.customs||''))cus={state:'now',title:'통관 심사 중',date:mdt(u.customsAt),text:'수입신고를 마치고 세관에서 심사하고 있어요. 문제가 없으면 곧 통관이 끝나요.'};
+  else if(/심사진행|수입신고$|수리\s*전/.test(u.customs||''))cus={state:'now',title:'통관 심사 중',date:mdt(u.customsAt),text:'수입신고를 마치고 세관에서 심사하고 있어요. 문제가 없으면 곧 통관이 끝나요.'};
   else if(/통관목록/.test(u.customs||''))cus={state:'now',title:'통관 심사 중',date:mdt(u.customsAt),text:'간이 통관 목록이 접수돼 세관 심사를 기다리고 있어요.'};
   else if(stall)({cus,act}=stall);
   else if(into||/반입/.test(u.cargo||''))cus={state:'now',title:'통관 준비 중',date:mdt(into),text:`${wh}에 들어와 통관 신고를 기다리고 있어요.`};

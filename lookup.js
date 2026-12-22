@@ -37,7 +37,7 @@ const cpNow=p=>p.terms?`<dl>${p.terms.map(([k,v],i)=>`<dt>${k}</dt><dd>${esc(v)}
 document.addEventListener('click',e=>{const b=e.target.closest('.cp-exp');if(!b)return;const x=document.getElementById(b.getAttribute('aria-controls'));x.hidden=!x.hidden;b.setAttribute('aria-expanded',String(!x.hidden))});
 function plain(e){
   const u=e.u||{},st=e.st??e.s,air=!!e.air,place=air?(u.p?'인천공항':'한국 공항'):'부산항',wh=air?'공항 세관 창고':'부산 세관 창고';
-  const c=u.c||'',g=u.g||'',into=u.i,cleared=u.r,out=u.o,isCleared=!!cleared||/수리|심사완료/.test(c)||st>=3,isOut=!!out||g==='반출완료'||st>=3;
+  const c=u.c||'',g=u.g||'',into=u.i,cleared=u.r,out=u.o,isCleared=!!cleared||/수리(?!\s*전)|심사완료/.test(c)||st>=3,isOut=!!out||g==='반출완료'||st>=3;
   const ar=u.ar||e.ar,arrived=(ar&&daysSince(ar)>=0?ar:'')||(air&&st>=3?'-':''),airLate=air&&!arrived&&!!e.late;
   const inDays=into?daysSince(into):0;let cus,act=null;
   const ask='아래 카카오 상담하기로 문의해 주시면 담당자가 자세히 안내해 드릴게요.';
@@ -49,7 +49,7 @@ function plain(e){
   else if(/결재통보/.test(c)){cus={state:'now',title:'통관 진행중',date:mdt(u.a),text:g==='반출통고'?'통관이 지연되어 확인 중입니다.':'통관은 약 1일 정도 소요 됩니다.',
       terms:[['통관진행상태',c],...(g&&g!==c?[['처리단계',g]]:[])]};
     act={level:'watch',title:'ℹ️ 참고해 주세요',text:'관세·부가세 납부 안내를 받으셨다면 납부해 주세요. 납부가 확인되면 통관이 끝나요.'}}
-  else if(/심사진행|수입신고$/.test(c))cus={state:'now',title:'통관 심사 중',date:mdt(u.a),text:'수입신고를 마치고 세관에서 심사하고 있어요. 문제가 없으면 곧 통관이 끝나요.'};
+  else if(/심사진행|수입신고$|수리\s*전/.test(c))cus={state:'now',title:'통관 심사 중',date:mdt(u.a),text:'수입신고를 마치고 세관에서 심사하고 있어요. 문제가 없으면 곧 통관이 끝나요.'};
   else if(/통관목록/.test(c))cus={state:'now',title:'통관 심사 중',date:mdt(u.a),text:'간이 통관 목록이 접수돼 세관 심사를 기다리고 있어요.'};
   else if(into&&inDays>=3&&/수입신고전/.test(c)){cus={state:'bad',title:'통관 시작 전',date:mdt(into),text:`${md(into)}에 ${wh}에 들어왔지만 아직 수입신고가 접수되지 않았어요.`};
     act={level:'need',title:'⚠️ 확인이 필요해요',text:ask}}
